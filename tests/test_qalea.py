@@ -17,7 +17,12 @@ from qalea.api import app
 def isolate(monkeypatch, tmp_path):
     monkeypatch.setenv("QALEA_DB", str(tmp_path / "q.sqlite3"))
     monkeypatch.setenv("QALEA_API_KEY", "a" * 40)
+    monkeypatch.setenv("QALEA_ALLOWED_HOSTS", "testserver")
     monkeypatch.delenv("IQM_TOKEN", raising=False)
+    from qalea import api
+
+    api.failures.reset()
+    api.requests.reset()
 
 
 def fixture(seed=23):
@@ -334,3 +339,89 @@ def test_recommendation():
     assert (
         recommend([row("QB1", True), row("QB2", False)] * 3)["suggested_qubit"] == "QB1"
     )
+
+
+def test_security_headers_and_host():
+    client = TestClient(app)
+    r = client.get("/v1/status")
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
+    for name in (
+        "x-content-type-options",
+        "x-frame-options",
+        "content-security-policy",
+    ):
+        assert name in r.headers
+    assert r.headers["cache-control"] == "no-store"
+    auth = {"Authorization": "Bearer " + "a" * 40}
+    assert client.get("/v1/status", headers=auth).status_code == 200
+    evil = {**auth, "Host": "attacker.example"}
+    r = client.get("/v1/status", headers=evil)
+    assert r.status_code == 400 and r.headers["x-frame-options"] == "DENY"
+
+
+def test_short_key_rejected(monkeypatch):
+    monkeypatch.setenv("QALEA_API_KEY", "short")
+    client = TestClient(app)
+    assert (
+        client.get("/v1/status", headers={"Authorization": "Bearer short"}).status_code
+        == 401
+    )
+
+
+def test_auth_lockout_and_rate_limit(monkeypatch):
+    monkeypatch.setenv("QALEA_AUTH_FAILURES_PER_MINUTE", "3")
+    client = TestClient(app)
+    bad = {"Authorization": "Bearer " + "b" * 40}
+    assert [client.get("/v1/status", headers=bad).status_code for _ in range(4)] == [
+        401,
+        401,
+        401,
+        429,
+    ]
+    good = {"Authorization": "Bearer " + "a" * 40}
+    assert client.get("/v1/status", headers=good).status_code == 429
+    from qalea import api
+
+    api.failures.reset()
+    monkeypatch.setenv("QALEA_REQUESTS_PER_MINUTE", "2")
+    codes = [client.get("/v1/status", headers=good).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_ledger_permissions(tmp_path, monkeypatch):
+    path = tmp_path / "loose.sqlite3"
+    path.touch(mode=0o644)
+    os.chmod(path, 0o644)
+    monkeypatch.setenv("QALEA_DB", str(path))
+    store.status()
+    assert path.stat().st_mode & 0o777 == 0o600
+    link = tmp_path / "link.sqlite3"
+    link.symlink_to(path)
+    monkeypatch.setenv("QALEA_DB", str(link))
+    with pytest.raises(OSError):
+        store.status()
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    os.chmod(shared, 0o777)
+    monkeypatch.setenv("QALEA_DB", str(shared / "q.sqlite3"))
+    with pytest.raises(PermissionError):
+        store.status()
+
+
+def test_api_launcher_refuses_remote(monkeypatch):
+    from qalea import api
+
+    assert (
+        api.loopback("127.0.0.1")
+        and api.loopback("[::1]")
+        and api.loopback("localhost")
+    )
+    assert not api.loopback("0.0.0.0") and not api.loopback("example.com")
+    monkeypatch.delenv("QALEA_ALLOW_REMOTE", raising=False)
+    monkeypatch.setattr(sys, "argv", ["qalea-api", "--host", "0.0.0.0"])
+    with pytest.raises(SystemExit):
+        api.main()
+    monkeypatch.setenv("QALEA_API_KEY", "short")
+    monkeypatch.setattr(sys, "argv", ["qalea-api"])
+    with pytest.raises(SystemExit):
+        api.main()

@@ -72,6 +72,10 @@ def covalent_audit(rows):
 
 
 if __name__ == "__main__":
+    import os
+
+    for name in ("IQM_TOKEN", "QALEA_API_KEY"):
+        os.environ.pop(name, None)
     engines = {
         "local": lambda rows: summarize(list(map(audit_one, rows))),
         "ray": ray_audit,

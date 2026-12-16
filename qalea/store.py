@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,16 +14,37 @@ class Unavailable(Exception):
     pass
 
 
+def ledger_path():
+    default = Path.home() / ".qalea" / "measurements.sqlite3"
+    path = Path(os.getenv("QALEA_DB", str(default))).expanduser().absolute()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.parent == default.parent:
+        os.chmod(path.parent, 0o700)
+    parent = os.stat(path.parent)
+    if parent.st_mode & 0o002 and not parent.st_mode & 0o1000:
+        raise PermissionError("ledger directory is world-writable")
+    # Refuse symlinks and foreign files; force owner-only permissions every open.
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise PermissionError("ledger must be a regular file owned by this user")
+        if info.st_mode & 0o077:
+            os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    return path
+
+
 @contextmanager
 def transaction():
-    path = Path(
-        os.getenv("QALEA_DB", str(Path.home() / ".qalea" / "measurements.sqlite3"))
-    ).expanduser()
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.touch(mode=0o600, exist_ok=True)
+    path = ledger_path()
     db = sqlite3.connect(path, timeout=10, isolation_level=None)
     db.row_factory = sqlite3.Row
     try:
+        # Journals inherit the database file mode (owner-only).
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA secure_delete=ON")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
         db.execute("""CREATE TABLE IF NOT EXISTS batches(
