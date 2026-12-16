@@ -25,10 +25,10 @@ def explain(report, directory):
     if not path.is_dir():
         raise ValueError("expected local Qwen3-0.6B directory")
     torch.set_num_threads(2)
-    tokenizer = AutoTokenizer.from_pretrained(
+    tokenizer = AutoTokenizer.from_pretrained(  # local files only  # nosec B615
         path, local_files_only=True, trust_remote_code=False
     )
-    model = AutoModelForCausalLM.from_pretrained(
+    model = AutoModelForCausalLM.from_pretrained(  # local files only  # nosec B615
         path,
         local_files_only=True,
         use_safetensors=True,

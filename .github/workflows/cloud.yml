@@ -30,9 +30,11 @@ jobs:
       - name: Install isolated CPU environments
         run: |
           python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip==26.3.1
           .venv/bin/pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           .venv/bin/pip install -e '.[test,models,ray]'
           python -m venv .ct
+          .ct/bin/python -m pip install --upgrade pip==26.3.1
           .ct/bin/pip install -r requirements-covalent.txt
       - run: .venv/bin/python -m pytest -q
       - name: Covalent paired controls

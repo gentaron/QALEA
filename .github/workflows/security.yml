@@ -1,0 +1,59 @@
+name: Security checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install pinned tools
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip==26.3.1
+          .venv/bin/pip install -e '.[test,security]'
+      - name: Lint with security rules
+        run: .venv/bin/ruff check .
+      - name: Bandit
+        run: .venv/bin/bandit -q -r qalea
+      - name: Known vulnerabilities in the delivery environment
+        run: .venv/bin/pip-audit --skip-editable
+      - name: Tests
+        run: .venv/bin/python -m pytest -q
+      - name: Reject committed secrets and ledgers
+        run: |
+          if git ls-files | grep -Ei '(^|/)\.env($|\.)|\.sqlite|\.db$|\.pem$|\.key$|id_rsa' | grep -v '\.env\.example$'; then
+            echo "secret-like or ledger file is tracked"; exit 1
+          fi
+          if git grep -nE '(ghp_|github_pat_|AKIA[0-9A-Z]{16}|xox[bap]-|-----BEGIN [A-Z ]*PRIVATE KEY)' -- . ':!.github/workflows/security.yml'; then
+            echo "credential pattern found"; exit 1
+          fi
+  covalent-audit:
+    # Isolated synthetic-only environment; old FastAPI is pinned for Covalent.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --upgrade pip==26.3.1 pip-audit==2.10.1
+          pip-audit -r requirements-covalent.txt

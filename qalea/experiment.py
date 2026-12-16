@@ -15,7 +15,7 @@ from .models import BASIC, FULL, WINDOW, fit_one
 def synthetic(kind, count=4):
     if kind not in ("iid", "sticky") or not 3 <= count <= 16:
         raise ValueError("invalid control")
-    rng = random.Random(74451)
+    rng = random.Random(74451)  # reproducible synthetic control  # noqa: S311  # nosec B311
     rows = []
     for _ in range(count):
         bit = rng.getrandbits(1)

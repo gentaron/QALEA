@@ -1,3 +1,5 @@
+import os
+
 from mcp.server.fastmcp import FastMCP
 
 from . import store
@@ -44,6 +46,9 @@ def qalea_latest_analysis() -> dict:
 
 
 def main():
+    # stdio tools never need provider or HTTP credentials.
+    for name in ("IQM_TOKEN", "QALEA_API_KEY"):
+        os.environ.pop(name, None)
     mcp.run(transport="stdio")
 
 

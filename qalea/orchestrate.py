@@ -2,7 +2,7 @@
 
 import json
 import os
-import subprocess
+import subprocess  # fixed argv, no shell  # nosec B404
 import sys
 from pathlib import Path
 
@@ -16,7 +16,7 @@ def control(source, python, root):
         if k in os.environ
     }
     env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", HF_HUB_OFFLINE="1")
-    run = subprocess.run(
+    run = subprocess.run(  # fixed argv  # noqa: S603  # nosec B603
         [python, "-m", "qalea.experiment", source, "--full"],
         cwd=root,
         env=env,
