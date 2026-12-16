@@ -1,0 +1,47 @@
+# QALEA remote MCP on loopback, published only through Cloudflare Tunnel.
+# Install: /etc/systemd/system/qalea-mcp-remote.service
+[Unit]
+Description=QALEA remote MCP (loopback, behind Cloudflare Tunnel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=qalea
+Group=qalea
+EnvironmentFile=/etc/qalea/mcp.env
+Environment=QALEA_DB=/var/lib/qalea/measurements.sqlite3
+ExecStart=/opt/qalea/.venv/bin/qalea-mcp-remote --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=5
+
+StateDirectory=qalea
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target

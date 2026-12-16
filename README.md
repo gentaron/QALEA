@@ -93,7 +93,7 @@ export QALEA_ALLOWED_HOSTS="qalea.example.com"   # 公開ホスト名（TLS 終�
 qalea-mcp-remote --port 8001                      # 127.0.0.1 で待ち受け、/mcp
 ```
 
-- 各社のサーバーから届く必要があるため、loopback の上に TLS リバースプロキシ（Caddy、Cloudflare Tunnel など）を置き、`https://<ホスト>/mcp` を公開する。サーバー自体は loopback 以外への bind を拒否する。
+- 各社のサーバーから届く必要があるため、loopback の上に TLS リバースプロキシ（Caddy、Cloudflare Tunnel など）を置き、`https://<ホスト>/mcp` を公開する。サーバー自体は loopback 以外への bind を拒否する。 Cloudflare Tunnel での公開手順は [docs/cloudflare-tunnel.md](docs/cloudflare-tunnel.md) を参照（systemd ユニットと cloudflared の設定例は `deploy/`）。
 - 既定は読み取り専用（`qalea_status`、`qalea_provenance`、`qalea_latest_analysis`）。払い出しツール（`qalea_consume_seed`、`qalea_consume_uint24`）は `QALEA_MCP_ALLOW_CONSUME=1` の時だけ公開し、破壊的操作として注釈する。払い出した値は各社のログに残り得る。
 - 認証は `Authorization: Bearer`、Host 許可リスト、ブラウザの Origin 拒否、認証失敗と要求数の制限、64KB の本文上限、防御用ヘッダーを適用する。ChatGPT や claude.ai の画面から追加するカスタムコネクタは OAuth が前提のため対象外。
 
