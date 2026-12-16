@@ -425,3 +425,88 @@ def test_api_launcher_refuses_remote(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["qalea-api"])
     with pytest.raises(SystemExit):
         api.main()
+
+
+def remote_client(monkeypatch, consume=False):
+    from qalea import remote
+
+    monkeypatch.setenv("QALEA_MCP_KEY", "m" * 40)
+    remote.failures.reset()
+    remote.requests.reset()
+    return TestClient(remote.create_app(consume))
+
+
+RPC = {"Accept": "application/json, text/event-stream"}
+
+
+def rpc(client, method, params=None, key="m" * 40, **headers):
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    return client.post(
+        "/mcp",
+        json=body,
+        headers={**RPC, "Authorization": "Bearer " + key, **headers},
+    )
+
+
+def payload(r):
+    import json
+
+    return json.loads(r.json()["result"]["content"][0]["text"])
+
+
+def test_remote_mcp_read_only(monkeypatch):
+    put()
+    store.release("x", 256)
+    with remote_client(monkeypatch) as client:
+        r = client.post("/mcp", json={}, headers=RPC)
+        assert r.status_code == 401 and r.headers["x-frame-options"] == "DENY"
+        assert rpc(client, "tools/list", key="z" * 40).status_code == 401
+        assert rpc(client, "tools/list", host="evil.example").status_code == 400
+        assert rpc(client, "tools/list", origin="https://evil.example").status_code in (
+            400,
+            403,
+        )
+        r = rpc(client, "tools/list")
+        assert r.status_code == 200, r.text
+        names = {t["name"] for t in r.json()["result"]["tools"]}
+        assert names == {"qalea_status", "qalea_provenance", "qalea_latest_analysis"}
+        r = rpc(client, "tools/call", {"name": "qalea_status", "arguments": {}})
+        assert payload(r)["available_blocks"] == 1
+        r = rpc(client, "tools/call", {"name": "qalea_consume_seed", "arguments": {}})
+        assert r.json()["result"]["isError"]
+    assert store.status()["available_blocks"] == 1
+
+
+def test_remote_mcp_consume_opt_in(monkeypatch):
+    put()
+    store.release("x", 256)
+    with remote_client(monkeypatch, consume=True) as client:
+        tools = rpc(client, "tools/list").json()["result"]["tools"]
+        spend = next(t for t in tools if t["name"] == "qalea_consume_seed")
+        assert spend["annotations"]["destructiveHint"] is True
+        r = rpc(client, "tools/call", {"name": "qalea_consume_seed", "arguments": {}})
+        assert len(payload(r)["hex"]) == 32
+    assert store.status()["available_blocks"] == 0
+
+
+def test_remote_mcp_launcher_and_body_limit(monkeypatch):
+    from qalea import remote
+
+    monkeypatch.setattr(sys, "argv", ["qalea-mcp-remote", "--host", "0.0.0.0"])
+    with pytest.raises(SystemExit):
+        remote.main()
+    monkeypatch.delenv("QALEA_MCP_KEY", raising=False)
+    monkeypatch.setattr(sys, "argv", ["qalea-mcp-remote"])
+    with pytest.raises(SystemExit):
+        remote.main()
+    with remote_client(monkeypatch) as client:
+        big = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "ping",
+            "params": {"x": "a" * 70000},
+        }
+        r = client.post(
+            "/mcp", json=big, headers={**RPC, "Authorization": "Bearer " + "m" * 40}
+        )
+        assert r.status_code == 413
