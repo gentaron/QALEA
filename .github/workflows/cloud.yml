@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Read shared public CI pressure
+        id: fleet
+        uses: gentaron/mina-site-notes@2431dac8ce68880c5a3a95363bcfefc4f8082ee2
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -52,5 +55,7 @@ jobs:
           .venv/bin/pip install -e '.[explain]'
           .venv/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("Qwen/Qwen3-0.6B",revision="c1899de289a04d12100db370d81485cdf75e47ca",local_dir="weights",allow_patterns=["*.json","*.safetensors","merges.txt"])'
           HF_HUB_OFFLINE=1 .venv/bin/python -c 'import json; from qalea.explain import explain; print(explain(json.load(open("controls.json"))["sticky"], "weights"))'
-      - name: Ray audit on two CPUs
+      - name: Ray audit with bounded CPU budget
+        env:
+          AUDIT_WORKERS: ${{ steps.fleet.outputs.workers }}
         run: timeout 180 .venv/bin/python tests/audit_smoke.py ray

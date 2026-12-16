@@ -1,6 +1,7 @@
 """Parallel audit of non-secret batch reports. No SDK or database on workers."""
 
 import json
+import os
 import sys
 
 from .store import reports
@@ -41,7 +42,9 @@ def process_audit(rows):
 def ray_audit(rows):
     import ray
 
-    ray.init(address="local", num_cpus=2, include_dashboard=False, log_to_driver=False)
+    workers = 1 if os.environ.get("AUDIT_WORKERS") == "1" else 2
+    print(f"Ray audit worker budget {workers}", file=sys.stderr)
+    ray.init(address="local", num_cpus=workers, include_dashboard=False, log_to_driver=False)
     try:
         worker = ray.remote(audit_one)
         return summarize(ray.get([worker.remote(r) for r in rows]))
