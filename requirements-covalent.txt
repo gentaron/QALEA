@@ -1,4 +1,4 @@
 # Separate environment for local, aggregate-only audits.
 covalent==0.240.0
-fastapi==0.115.12
+fastapi==0.168.0
 pydantic==2.11.7
