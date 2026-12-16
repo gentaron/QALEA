@@ -7,7 +7,7 @@ name = "qalea"
 version = "0.2.0"
 description = "Experimental IQM shot collection, diagnostics and research seed delivery"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi==0.168.1","uvicorn==0.57.0","mcp==1.30.0","scikit-learn==1.10.0","iqm-client[qiskit]==37.1.1","qiskit==2.1.2"]
+dependencies = ["fastapi==0.168.1","uvicorn==0.57.0","mcp==2.3.0","scikit-learn==1.10.0","iqm-client[qiskit]==37.1.1","qiskit==2.1.2"]
 
 [project.optional-dependencies]
 models = ["xgboost-cpu==3.4.1"]
