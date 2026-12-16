@@ -21,6 +21,7 @@ qalea-lab = "qalea.experiment:main"
 qalea = "qalea.__main__:main"
 qalea-mcp = "qalea.server:main"
 qalea-api = "qalea.api:main"
+qalea-mcp-remote = "qalea.remote:main"
 
 [tool.setuptools]
 packages = ["qalea"]

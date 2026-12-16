@@ -13,6 +13,7 @@ QALEA は研究用です。配信値を暗号鍵、認証、賭博、資産管�
 | IQM_TOKEN | 操作者の端末入力のみ | 読み込み直後に環境変数から消去。API、MCP、監査、実験の各プロセスには渡さない |
 | QALEA_API_KEY | API プロセスの環境変数のみ | 32文字以上。未設定・短すぎる場合は全経路で 401、起動コマンドも拒否 |
 | 台帳 SQLite | `~/.qalea/measurements.sqlite3` か `QALEA_DB` | 所有者のみ 0600。シンボリックリンク、他ユーザー所有、ワールド書込可能ディレクトリ（sticky なし）を拒否。削除領域はゼロ埋め（secure_delete） |
+| QALEA_MCP_KEY | 外部向け MCP プロセスの環境変数のみ | 32文字以上。REST とは別の鍵にして、片方だけ失効できるようにする |
 | 配信済みブロック | 台帳 | 1回だけ払い出し。再発行しない |
 
 ## API の防御
@@ -22,6 +23,13 @@ QALEA は研究用です。配信値を暗号鍵、認証、賭博、資産管�
 - 同じ接続元からの認証失敗は既定で1分10回まで。超えると正しいキーでも1分間 429。認証済みリクエストは既定で1分120回まで（`QALEA_AUTH_FAILURES_PER_MINUTE`、`QALEA_REQUESTS_PER_MINUTE`）。カウンターはプロセス内メモリにあるため、ワーカー1つで動かす。
 - 全応答に `no-store`、`nosniff`、`X-Frame-Options: DENY`、`default-src 'none'` の CSP などを付ける。ドキュメントと OpenAPI は無効。
 - `qalea-api` は loopback 以外への bind を拒否する。Server ヘッダー、アクセスログ、プロキシヘッダーの信頼は無効。外部公開が必要なら loopback の上に TLS リバースプロキシを置き、`QALEA_ALLOWED_HOSTS` にその名前を加える。`QALEA_ALLOW_REMOTE=1` は内容を理解した場合だけ使う。
+
+## 外部向け MCP の防御
+
+- `qalea-mcp-remote` は REST と同じ Host 許可リスト、Bearer 認証、失敗回数と要求数の制限、防御ヘッダーを使う（要求数は `QALEA_MCP_REQUESTS_PER_MINUTE`、既定120回/分）。
+- Origin ヘッダー付きの要求（ブラウザ）は拒否し、OpenAI・Anthropic のサーバー間呼び出しだけを想定する。本文は64KBまで。セッションを持たない stateless 方式。
+- 既定で読み取り専用。払い出しツールは `QALEA_MCP_ALLOW_CONSUME=1` の時だけ公開する。外部へ出た値は各社のログに残り得るため、研究用途に限る。
+- リバースプロキシ経由では接続元がすべて loopback に見えるため、回数制限は全体で共有される。プロキシ側にも回数制限を置く。
 
 ## CI とサプライチェーン
 

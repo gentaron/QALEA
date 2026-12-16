@@ -64,7 +64,7 @@ python -m qalea.audit process
 
 ## FastAPI と MCP
 
-API専用のキーを生成する。IQMトークンをAPIやMCPに渡さない。
+API専用のキーを生成する。IQMトークンをAPIやMCPに渡さない。外部向け MCP は後述の `qalea-mcp-remote` を使う。
 
 ```sh
 export QALEA_API_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')"
@@ -82,6 +82,59 @@ qalea-api --port 8000
 | POST /v1/seed | qalea_consume_seed | 128ビットを1回消費。空ならHTTP 503またはempty |
 
 MCPクライアントでは command に仮想環境内の qalea-mcp の絶対パスを指定する。引数不要。ローカル利用者を信頼するstdio方式。APIとMCPは同じSQLiteトランザクションで払い出す。MCPの応答は会話やログに残り得る。公開配布前には[IQMの利用条件](https://resonance.iqm.tech/terms-of-use)と対象用途を確認する。
+
+## 外部向け MCP（OpenAI・Anthropic）
+
+OpenAI の Responses API と Anthropic の Messages API（MCP connector）から、各社のサーバー経由で呼べる Streamable HTTP の MCP を `qalea-mcp-remote` で提供する。stdio の `qalea-mcp` とは別のプロセスで、別の鍵 `QALEA_MCP_KEY` を使う。
+
+```sh
+export QALEA_MCP_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')"
+export QALEA_ALLOWED_HOSTS="qalea.example.com"   # 公開ホスト名（TLS 終端の名前）
+qalea-mcp-remote --port 8001                      # 127.0.0.1 で待ち受け、/mcp
+```
+
+- 各社のサーバーから届く必要があるため、loopback の上に TLS リバースプロキシ（Caddy、Cloudflare Tunnel など）を置き、`https://<ホスト>/mcp` を公開する。サーバー自体は loopback 以外への bind を拒否する。
+- 既定は読み取り専用（`qalea_status`、`qalea_provenance`、`qalea_latest_analysis`）。払い出しツール（`qalea_consume_seed`、`qalea_consume_uint24`）は `QALEA_MCP_ALLOW_CONSUME=1` の時だけ公開し、破壊的操作として注釈する。払い出した値は各社のログに残り得る。
+- 認証は `Authorization: Bearer`、Host 許可リスト、ブラウザの Origin 拒否、認証失敗と要求数の制限、64KB の本文上限、防御用ヘッダーを適用する。ChatGPT や claude.ai の画面から追加するカスタムコネクタは OAuth が前提のため対象外。
+
+OpenAI（Responses API）:
+
+```python
+from openai import OpenAI
+
+response = OpenAI().responses.create(
+    model="<OpenAI のモデル名>",
+    tools=[{
+        "type": "mcp",
+        "server_label": "qalea",
+        "server_url": "https://qalea.example.com/mcp",
+        "headers": {"Authorization": "Bearer " + QALEA_MCP_KEY},
+        "require_approval": "always",
+    }],
+    input="QALEA の残数を教えて",
+)
+```
+
+Anthropic（Messages API の MCP connector）:
+
+```python
+import anthropic
+
+response = anthropic.Anthropic().beta.messages.create(
+    model="claude-opus-5-5",
+    max_tokens=16000,
+    betas=["mcp-client-2025-11-20", "server-side-fallback-2026-07-01"],
+    fallbacks="default",
+    mcp_servers=[{
+        "type": "url",
+        "url": "https://qalea.example.com/mcp",
+        "name": "qalea",
+        "authorization_token": QALEA_MCP_KEY,
+    }],
+    tools=[{"type": "mcp_toolset", "mcp_server_name": "qalea"}],
+    messages=[{"role": "user", "content": "QALEA の残数を教えて"}],
+)
+```
 
 ## 分散処理
 
@@ -109,6 +162,6 @@ Covalent のローカルサーバーには互換性のため FastAPI 0.115.12 �
 
 ## 検証範囲
 
-2026-12-16の開発環境で25テスト合格（セキュリティ強化後は30テスト）。実SDKと仮の機器構成での変換、合成データでの測定順、並行払い出し、FastAPI、MCP stdio、プロセス並列処理を確認。Covalentサーバーで合成レポートの実行も確認。公開後の[GitHub Actions](https://github.com/gentaron/QALEA/actions/runs/49766825611) でも25件が合格し、Covalentで合成対照実験、Rayで2 CPUの監査試験に成功した。Qwen3-0.6Bは別のクラウドCPUで合成統計の要約を確認した。IQM実機の乱数取得、実データのAI評価、外部配信は未実施。
+2026-12-16の開発環境で25テスト合格（セキュリティ強化と外部向け MCP の追加後は33テスト）。実SDKと仮の機器構成での変換、合成データでの測定順、並行払い出し、FastAPI、MCP stdio、プロセス並列処理を確認。Covalentサーバーで合成レポートの実行も確認。公開後の[GitHub Actions](https://github.com/gentaron/QALEA/actions/runs/49766825611) でも25件が合格し、Covalentで合成対照実験、Rayで2 CPUの監査試験に成功した。Qwen3-0.6Bは別のクラウドCPUで合成統計の要約を確認した。IQM実機の乱数取得、実データのAI評価、外部配信は未実施。
 
 前身は nft-project-records。[元のREADME](https://github.com/gentaron/QALEA/blob/8f011b5c4c1e7c5a23b7ef5a3ef44e48a424577b/README.md) と履歴を保持している。
