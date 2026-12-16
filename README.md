@@ -109,6 +109,6 @@ Covalent のローカルサーバーには互換性のため FastAPI 0.115.12 �
 
 ## 検証範囲
 
-2026-12-16の開発環境で25テスト合格。実SDKと仮の機器構成での変換、合成データでの測定順、並行払い出し、FastAPI、MCP stdio、プロセス並列処理を確認。Covalentサーバーで合成レポートの実行も確認。Rayはローカルソケット作成が拒否され起動未確認。IQM実機の乱数取得、実データのAI評価、外部配信は未実施。
+2026-12-16の開発環境で25テスト合格。実SDKと仮の機器構成での変換、合成データでの測定順、並行払い出し、FastAPI、MCP stdio、プロセス並列処理を確認。Covalentサーバーで合成レポートの実行も確認。公開後の[GitHub Actions](https://github.com/gentaron/QALEA/actions/runs/49766825611) でも25件が合格し、Covalentで合成対照実験、Rayで2 CPUの監査試験に成功した。Qwen3-0.6Bは別のクラウドCPUで合成統計の要約を確認した。IQM実機の乱数取得、実データのAI評価、外部配信は未実施。
 
 前身は nft-project-records。[元のREADME](https://github.com/gentaron/QALEA/blob/8f011b5c4c1e7c5a23b7ef5a3ef44e48a424577b/README.md) と履歴を保持している。
