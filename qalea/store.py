@@ -31,6 +31,8 @@ def transaction():
         db.execute("""CREATE TABLE IF NOT EXISTS blocks(
         batch TEXT REFERENCES batches(id), idx INTEGER, value TEXT UNIQUE NOT NULL, used REAL,
         PRIMARY KEY(batch,idx))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS fragments(batch TEXT, idx INTEGER, offset INTEGER,
+        PRIMARY KEY(batch,idx),FOREIGN KEY(batch,idx) REFERENCES blocks(batch,idx))""")
         yield db
         db.commit()
     finally:
@@ -72,7 +74,8 @@ def pending(b):
 
 
 def record(b, job, bits):
-    report = check(bits)
+    from .parallel import screen
+
     digest = hashlib.sha256(bits.encode()).hexdigest()
     with transaction() as db:
         row = db.execute(
@@ -81,6 +84,8 @@ def record(b, job, bits):
         ).fetchone()
         if not row:
             raise ValueError("unexpected receipt")
+        joint = "," in row[0]
+        report = screen(bits, row[0].split(",")) if joint else check(bits)
         history = [
             json.loads(r[0])
             for r in db.execute(
@@ -88,13 +93,15 @@ def record(b, job, bits):
                 (row[0],),
             )
         ]
-        score = anomaly(history, report)
+        score = None if joint else anomaly(history, report)
         report.update(ai_score=score, baseline_batches=len(history))
         state = (
             "review"
             if report["passed"] and (score is None or score >= 0)
             else "quarantined"
         )
+        if joint and state == "review":
+            state = "research"
         db.execute(
             "UPDATE batches SET raw=?,digest=?,report=?,state=? WHERE id=?",
             (bits, digest, json.dumps(report), state, b),
@@ -125,6 +132,9 @@ def status():
     with transaction() as db:
         return dict(
             research_only=True,
+            remaining_partial_uint24=db.execute(
+                "SELECT coalesce(sum((120-offset)/24),0) FROM fragments"
+            ).fetchone()[0],
             available_blocks=db.execute(
                 "SELECT count(*) FROM blocks WHERE used IS NULL"
             ).fetchone()[0],
@@ -171,4 +181,33 @@ def take():
             bits=128,
             research_only=True,
             extractor="toeplitz-v1",
+        )
+
+
+def take24():
+    # Reserve a full block once. Five non-overlapping 24-bit slices, 8 bits discarded.
+    with transaction() as db:
+        r = db.execute("""SELECT b.batch,b.idx,b.value,f.offset FROM fragments f JOIN blocks b USING(batch,idx)
+              WHERE f.offset<120 ORDER BY b.batch,b.idx LIMIT 1""").fetchone()
+        if not r:
+            r = db.execute("""SELECT b.batch,b.idx,b.value,0 FROM blocks b JOIN batches a ON b.batch=a.id
+            WHERE b.used IS NULL AND a.state='released' ORDER BY a.created,b.idx LIMIT 1""").fetchone()
+            if not r:
+                raise Unavailable("empty")
+            db.execute(
+                "UPDATE blocks SET used=? WHERE batch=? AND idx=?",
+                (time.time(), r[0], r[1]),
+            )
+            db.execute("INSERT INTO fragments VALUES(?,?,0)", (r[0], r[1]))
+        db.execute(
+            "UPDATE fragments SET offset=offset+24 WHERE batch=? AND idx=?",
+            (r[0], r[1]),
+        )
+        return dict(
+            batch=r[0],
+            index=r[1],
+            offset=r[3],
+            bits=24,
+            research_only=True,
+            value=int(r[2][r[3] // 4 : r[3] // 4 + 6], 16),
         )

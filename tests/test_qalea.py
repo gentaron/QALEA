@@ -167,6 +167,8 @@ def test_iqm():
 
     backend = IQMBackend(Fixture())
     qc, cal = device.circuit(backend, "QB8")
+    multi, _ = device.circuit(backend, ",".join(qubits))
+    assert multi.num_clbits == 20 and multi.count_ops()["measure"] == 20
     assert cal == str(UUID(int=1)) and qc.num_clbits == 1
 
 
@@ -201,7 +203,7 @@ def test_mcp():
             ClientSession(reader, writer) as client,
         ):
             await client.initialize()
-            assert len((await client.list_tools()).tools) == 3
+            assert len((await client.list_tools()).tools) == 5
             assert not (await client.call_tool("qalea_consume_seed", {})).isError
 
     asyncio.run(smoke())
@@ -253,3 +255,82 @@ def test_ordered_iqm_result():
     )
     with store.transaction() as db:
         assert db.execute("select raw from batches").fetchone()[0] == bits
+
+
+def test_uint24_no_reuse():
+    put()
+    store.release("x", 256)
+    with ThreadPoolExecutor(5) as pool:
+        rows = list(pool.map(lambda i: store.take24(), range(5)))
+    assert sorted(r["offset"] for r in rows) == [0, 24, 48, 72, 96]
+    assert all(0 <= r["value"] < 2**24 for r in rows)
+    with pytest.raises(store.Unavailable):
+        store.take()
+    with pytest.raises(store.Unavailable):
+        store.take24()
+
+
+def test_conflicts():
+    from qalea.parallel import placement, screen
+
+    a, b = fixture(), fixture(9)
+    report = screen("".join("".join(x) for x in zip(a, a, b)), ["QB1", "QB2", "QB3"])
+    assert not report["passed"] and report["max_pair_abs_phi"] == 1
+    chosen = placement(report)
+    assert "QB3" in chosen and len(chosen) == 2
+
+
+def test_joint_history():
+    from qalea.experiment import measurements, recommend
+
+    for i in range(3):
+        store.reserve(str(i), "cal", "QB1,QB2")
+        store.attach(str(i), str(i))
+        raw = "".join("".join(x) for x in zip(fixture(i), fixture(10 + i)))
+        store.record(str(i), str(i), raw)
+    assert measurements("QB1,QB2", "cal", True, "QB2")[0][0] == fixture(10)
+    with pytest.raises(ValueError):
+        store.release("0", 256)
+    assert len(recommend(store.reports())["parallel_suggestion"]) == 2
+
+
+def test_lab_separation():
+    from qalea.experiment import BASIC, evaluate, latest, measured, synthetic
+
+    assert latest()["status"] == "no_measurement_experiment"
+    with pytest.raises(ValueError):
+        measured("QB8", "c", True, BASIC, "serial", "cpu")
+    for i in range(4):
+        put(str(i), fixture(i))
+    with pytest.raises(ValueError):
+        measured("QB8", "c", False, BASIC, "serial", "cpu")
+    d = measured("QB8", "c", True, BASIC, "serial", "cpu")
+    assert d == latest() and d["test_batches"] == 1 and d["models"][0]["n"] == 4080
+    with pytest.raises(ValueError):
+        store.release("0", 256)
+    assert "repeat" in evaluate(synthetic("sticky"), BASIC, "serial")["signals"]
+    assert not evaluate(synthetic("iid"), BASIC, "serial")["signals"]
+
+
+def test_windows():
+    from qalea.experiment import split
+    from qalea.models import windows
+
+    x, y = windows(["0" * 4096, "1" * 4096])
+    assert (
+        len(x) == 8160 and x[4079].sum() == 0 and y[4079] == 0 and x[4080].sum() == 16
+    )
+    with pytest.raises(ValueError):
+        split([fixture()] * 3)
+
+
+def test_recommendation():
+    from qalea.experiment import recommend
+
+    def row(q, passed):
+        return dict(qubit=q, health=dict(passed=passed, ai_score=None), calibration="a")
+
+    assert recommend([row("QB1", True)] * 3)["suggested_qubit"] is None
+    assert (
+        recommend([row("QB1", True), row("QB2", False)] * 3)["suggested_qubit"] == "QB1"
+    )

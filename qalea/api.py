@@ -40,3 +40,18 @@ def seed():
         return store.take()
     except store.Unavailable:
         raise HTTPException(503, "no released blocks") from None
+
+
+@app.post("/v1/uint24")
+def uint24():
+    try:
+        return store.take24()
+    except store.Unavailable:
+        raise HTTPException(503, "no released blocks") from None
+
+
+@app.get("/v1/analysis")
+def analysis():
+    from .experiment import latest
+
+    return latest()

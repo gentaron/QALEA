@@ -26,6 +26,23 @@ def qalea_consume_seed() -> dict:
         return {"error": "empty"}
 
 
+@mcp.tool()
+def qalea_consume_uint24() -> dict:
+    """Spend 24 extracted bits for a research integer. No IQM request."""
+    try:
+        return store.take24()
+    except store.Unavailable:
+        return {"error": "empty"}
+
+
+@mcp.tool()
+def qalea_latest_analysis() -> dict:
+    """Read the last completed ledger experiment. No raw bits."""
+    from .experiment import latest
+
+    return latest()
+
+
 def main():
     mcp.run(transport="stdio")
 

@@ -1,6 +1,5 @@
 """Only an interactive operator can authorize a single physical experiment."""
 
-import math
 import os
 import secrets
 import sys
@@ -11,6 +10,8 @@ from uuid import UUID, uuid4
 
 from . import store
 from .core import SHOTS
+from .parallel import compile_batch as circuit
+from .parallel import eligible
 
 
 def connect():
@@ -32,28 +33,6 @@ def connect():
     if backend.name != "garnet":
         raise ValueError("wrong device")
     return backend
-
-
-def circuit(backend, q):
-    from qiskit import QuantumCircuit
-
-    arch = backend.target.iqm_dqa
-    if q not in arch.qubits or not all(
-        (q,) in arch.gates[g].loci for g in ["prx", "measure"]
-    ):
-        raise ValueError("uncalibrated qubit")
-    ix = backend.qubit_name_to_index(q)
-    qc = QuantumCircuit(backend.num_qubits, 1)
-    qc.r(math.pi / 2, math.pi / 2, ix)
-    qc.measure(ix, 0)
-    ops = list(backend.serialize_circuit(qc).instructions)
-    if [(op.name, tuple(op.locus)) for op in ops] != [
-        ("prx", (q,)),
-        ("measure", (q,)),
-    ] or not math.isclose(ops[0].args["angle"], math.pi / 2):
-        raise ValueError("invalid native circuit")
-    backend.create_circuit_job_definition(qc, shots=SHOTS)
-    return qc, str(arch.calibration_set_id)
 
 
 def approve(cal, q):
@@ -96,13 +75,16 @@ def accept(row, job):
     ):
         raise ValueError("calibration or shot mismatch")
     memory = result.get_memory(0)
-    if len(memory) != SHOTS or any(x not in ("0", "1") for x in memory):
+    width = len(row["qubit"].split(","))
+    if len(memory) != SHOTS or any(
+        not isinstance(x, str) or len(x) != width or set(x) - set("01") for x in memory
+    ):
         raise ValueError("bad ordered shots")
     from collections import Counter
 
     if dict(Counter(memory)) != dict(result.get_counts(0)):
         raise ValueError("inconsistent counts")
-    return store.record(row["id"], uid, "".join(memory))
+    return store.record(row["id"], uid, "".join(x[::-1] for x in memory))
 
 
 def run(q, submit=False):
@@ -111,10 +93,17 @@ def run(q, submit=False):
     ):
         raise ValueError("interactive submission only")
     backend = connect()
+    if q == "all":
+        q = ",".join(eligible(backend.target.iqm_dqa))
     qc, cal = circuit(backend, q)
     if not submit:
         return dict(
-            device="garnet", calibration=cal, qubit=q, shots=SHOTS, submitted=False
+            device="garnet",
+            calibration=cal,
+            qubit=q,
+            shots=SHOTS,
+            raw_bits=SHOTS * len(q.split(",")),
+            submitted=False,
         )
     start = approve(cal, q)
     if (

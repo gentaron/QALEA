@@ -1,0 +1,186 @@
+{
+  "iid": {
+    "source": "synthetic_iid",
+    "device": "cpu",
+    "engine": "serial",
+    "train_batches": 3,
+    "test_batches": 1,
+    "window": 16,
+    "models": [
+      {
+        "model": "majority",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2055,
+        "accuracy": 0.5036764705882353,
+        "brier": 0.2499961219509591,
+        "p_iid_fair": 0.6498250509558884,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "repeat",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2062,
+        "accuracy": 0.5053921568627451,
+        "brier": 0.4946078431372549,
+        "p_iid_fair": 0.5008305001341115,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "logistic",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2044,
+        "accuracy": 0.5009803921568627,
+        "brier": 0.2498852418412038,
+        "p_iid_fair": 0.912736890363888,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "mlp",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2032,
+        "accuracy": 0.4980392156862745,
+        "brier": 0.25539855026926594,
+        "p_iid_fair": 0.8143410115656924,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "xgboost",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2083,
+        "accuracy": 0.5105392156862745,
+        "brier": 0.25019212571616284,
+        "p_iid_fair": 0.1832720864568713,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "lstm",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2055,
+        "accuracy": 0.5036764705882353,
+        "brier": 0.24997662096294485,
+        "p_iid_fair": 0.6498250509558884,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "transformer",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2055,
+        "accuracy": 0.5036764705882353,
+        "brier": 0.2500266909247025,
+        "p_iid_fair": 0.6498250509558884,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "autoencoder",
+        "task": "reconstruction",
+        "train_mse": 0.17542919516563416,
+        "test_mse": 0.17546717822551727
+      }
+    ],
+    "signals": [],
+    "entropy_certified": false
+  },
+  "sticky": {
+    "source": "synthetic_sticky",
+    "device": "cpu",
+    "engine": "serial",
+    "train_batches": 3,
+    "test_batches": 1,
+    "window": 16,
+    "models": [
+      {
+        "model": "majority",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 2034,
+        "accuracy": 0.4985294117647059,
+        "brier": 0.2501420727604768,
+        "p_iid_fair": 0.8632737998447387,
+        "p_adjusted": 1.0
+      },
+      {
+        "model": "repeat",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3244,
+        "accuracy": 0.7950980392156862,
+        "brier": 0.20490196078431372,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "logistic",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3244,
+        "accuracy": 0.7950980392156862,
+        "brier": 0.16302048110256223,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "mlp",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3243,
+        "accuracy": 0.7948529411764705,
+        "brier": 0.16950937250427525,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "xgboost",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3244,
+        "accuracy": 0.7950980392156862,
+        "brier": 0.16313535518223568,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "lstm",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3244,
+        "accuracy": 0.7950980392156862,
+        "brier": 0.16444776881509748,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "transformer",
+        "task": "next_bit",
+        "n": 4080,
+        "hits": 3244,
+        "accuracy": 0.7950980392156862,
+        "brier": 0.16289682910115127,
+        "p_iid_fair": 0.0,
+        "p_adjusted": 0.0
+      },
+      {
+        "model": "autoencoder",
+        "task": "reconstruction",
+        "train_mse": 0.109329953789711,
+        "test_mse": 0.11150864511728287
+      }
+    ],
+    "signals": [
+      "repeat",
+      "logistic",
+      "mlp",
+      "xgboost",
+      "lstm",
+      "transformer"
+    ],
+    "entropy_certified": false
+  },
+  "controls_passed": true
+}
