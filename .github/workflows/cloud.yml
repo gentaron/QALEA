@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Read shared public CI pressure
         id: fleet
-        uses: gentaron/mina-site-notes@2431dac8ce68880c5a3a95363bcfefc4f8082ee2
+        uses: gentaron/mina-site-notes@85f1494776f600c85162105f9ec70d18e5cce9ee
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
