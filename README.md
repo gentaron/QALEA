@@ -1,5 +1,85 @@
-# NFT プロジェクト記録
+# QALEA
 
-## 対象
+**Quantum-Assisted Laboratory for Entropy Analysis** · 研究用 v0.1.0
 
-NFT を題材とするプロジェクトの記録用リポジトリです。現時点の収録物は本書です。
+IQM Garnet で単一量子ビットを測定し、測定順を保ったまま偏りや時間相関を検査する実験基盤。検査済みバッチを人が審査し、研究用シードを128ビットずつ取り出す。暗号鍵、認証、賭博、資産管理には使用しない。
+
+## 最初の確認
+
+Python 3.12 を使用する。Linux の例を示す。PowerShell では仮想環境の有効化に `.venv\Scripts\Activate.ps1` を使う。
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[test]'
+python -m pytest -q
+qalea status
+python -m qalea.audit process
+```
+
+初期在庫はゼロ。テストは一時DBと合成データを使用し、IQMへ送信しない。ローカル台帳は既定で `~/.qalea/measurements.sqlite3` に置く。変更時は全プロセスで同じ絶対パスを `QALEA_DB` に設定する。台帳は暗号化されていない。アクセスを所有者に限定し、公開ディレクトリやGitに入れない。別コピーを同時に配布元として使うと二重配信が起こり得る。
+
+## 実験手順
+
+1. `qalea plan --qubit QB8` は認証後に実機の構成を読み、ネイティブ命令とジョブ定義を検査する。測定はしない。IQM_TOKEN がなければ端末で非表示入力する。GitHubの他リポジトリのSecretsは引き継がれない。
+2. [IQM Resonance](https://resonance.iqm.tech/) でStarter専用契約、無料残量、1件の消費上限、有償移行なし、並行ジョブなしを確認できる場合だけ `qalea collect --qubit QB8` を使う。上限不明なら中止する。端末で残高、上限、確認文字列を入力した場合のみ1回送信。これは操作者の申告であり、プロバイダー側の課金制限ではない。自動送信、CI送信、予約枠、自動再送は使わない。
+3. `qalea batches` で状態を確認する。pending でジョブIDがある場合は `qalea resume BATCH_ID` で同じ結果を再取得する。IDがなければIQMと照合するまで送信禁止。新しいDBを作って再送しない。
+4. 検査合格は review、異常は quarantined となる。独立した実験でバッチ全体の条件付き最小エントロピー下限 K を評価できたときだけ `qalea release BATCH_ID --assumed-min-entropy K` で研究用に解放する。未評価なら review のまま保持する。
+5. `qalea status` で残数を確認する。配信済みブロックの再発行はしない。応答が消失した場合も消費済みとなる。
+
+## 測定と品質の考え方
+
+- 1回路、1量子ビット、4096ショット。PRX(π/2, π/2) と測定を使用する。GarnetのQB8は初期候補にすぎない。二つの測定を意図的に相関させる動的フィードバック実験とは分離した。
+- IQM Client 37.1.1 と Qiskit 2.1.2 で memory=True を指定する。ジョブID、装置、校正ID、ショット数、順序付き列とヒストグラムの整合性を検査し、SHA-256で同一列の再登録を拒否する。取得順が物理的な時系列を忠実に表すかは実機検証が必要。
+- 実験用閾値は1の割合の偏差 ≤ 0.04、同一ビットの最大連続長 < 32、256ビット窓ごとの1の個数の128からの偏差 ≤ 40、ラグ1〜16の一致率の0.5からの最大偏差 ≤ 0.06。異常検知の目安であり、NIST適合や量子由来の証明ではない。
+- 同一量子ビットで解放済みの履歴が32件たまると、直近最大512件の統計値から Isolation Forest が異常を検出する。負のスコアは隔離する。配信値の書き換えやエントロピー推定には使わない。選別後の分布変化、履歴の偏り、公開メタデータも評価に含める。
+- Toeplitz抽出は独立性を仮定したOS乱数で毎回新しい行列シードを作る。出力長は 128 × floor((K − 128) / 128) ビット。K は256～4096の整数を受け付ける。K を測定回数から自動決定しない。実際の安全性や一様性を保証しない。測定列、行列シード、抽出値は台帳に残る。
+
+## FastAPI と MCP
+
+API専用のキーを生成する。IQMトークンをAPIやMCPに渡さない。
+
+```sh
+export QALEA_API_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')"
+uvicorn qalea.api:app --host 127.0.0.1 --port 8000
+```
+
+全経路で Authorization ヘッダーに Bearer とキーが必要。キー未設定時は拒否する。公開ホスティングは行わない。
+
+| HTTP | MCP stdio | 結果 |
+| --- | --- | --- |
+| GET /v1/status | qalea_status | 残数、状態別バッチ数 |
+| GET /v1/batches | qalea_provenance | 最新100件の由来と検査結果 |
+| POST /v1/seed | qalea_consume_seed | 128ビットを1回消費。空ならHTTP 503またはempty |
+
+MCPクライアントでは command に仮想環境内の qalea-mcp の絶対パスを指定する。引数不要。ローカル利用者を信頼するstdio方式。APIとMCPは同じSQLiteトランザクションで払い出す。MCPの応答は会話やログに残り得る。公開配布前には[IQMの利用条件](https://resonance.iqm.tech/terms-of-use)と対象用途を確認する。
+
+## 分散処理
+
+並列化するのは最新100件の統計レポートの監査だけ。単一台帳の変更やQPU送信はワーカーに任せない。監査用プロセスからIQM_TOKENやAPIキーを外す。
+
+| 実行方式 | コマンド |
+| --- | --- |
+| 逐次 | python -m qalea.audit local |
+| ローカル2プロセス | python -m qalea.audit process |
+| Ray 2ワーカー | python -m pip install -e '.[ray]' の後に python -m qalea.audit ray |
+| Covalent | 以下の専用環境で起動 |
+
+```sh
+python3.12 -m venv .venv-covalent
+. .venv-covalent/bin/activate
+python -m pip install -r requirements-covalent.txt
+export PYTHONPATH="$PWD"
+covalent start --no-cluster --no-triggers
+python tests/audit_smoke.py covalent
+python -m qalea.audit covalent
+covalent stop
+```
+
+Covalent のローカルサーバーには互換性のため FastAPI 0.115.12 を使用。配信用環境には混在させない。Rayはローカルソケットが利用できる環境で `PYTHONPATH=. python tests/audit_smoke.py ray` を実行する。起動不可の場合は process を選ぶ。外部の有料クラスタには接続しない。
+
+## 検証範囲
+
+2026-12-16の開発環境で19テスト合格。実SDKと仮の機器構成での変換、合成データでの測定順、並行払い出し、FastAPI、MCP stdio、プロセス並列処理を確認。Covalentサーバーで合成レポートの実行も確認。Rayはローカルソケット作成が拒否され起動未確認。IQM実機の乱数取得、実データのAI評価、外部配信は未実施。
+
+前身は nft-project-records。[元のREADME](https://github.com/gentaron/QALEA/blob/8f011b5c4c1e7c5a23b7ef5a3ef44e48a424577b/README.md) と履歴を保持している。
