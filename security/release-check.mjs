@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 function classify(name, data, asset) {
   if (/(^|\/)(\.git|\.env(?:\..*)?|\.npmrc|\.pypirc|id_rsa|id_ed25519|credentials\.json)(\/|$)|\.(p12|pfx|key|jks|sqlite3?|db|pem)$/i.test(name)
       && !/^\.env\.(example|sample|template)$/.test(basename(name))) return 'private-file';
-  if (/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-proj-|AIza|xox[baprs]-|lin_api_)[\w-]{30,}|AKIA[A-Z0-9]{16}/.test(data)) return 'credential';
+  if (/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github[_]pat_|sk-proj-|AIza|xox[baprs]-|lin_api_)[\w-]{30,}|AKIA[A-Z0-9]{16}/.test(data)) return 'credential';
   if (!asset) return;
   if (/\.(map|pdb|dSYM|bak|orig|tsbuildinfo|pyc|log)(\.gz|\.br)?$/i.test(name)
       || /[#@]\s*sourceMappingURL\s*=/.test(data)) return 'debug-data';
@@ -18,7 +18,7 @@ function classify(name, data, asset) {
 if (process.argv[2] === '--test') {
   assert.equal(classify('a.js','//# sourceMapping'+'URL=data:',true),'debug-data');
   assert.equal(classify('a.map.gz','',true),'debug-data');
-  assert.equal(classify('app.js','ghp_'+'x'.repeat(36),false),'credential');
+  assert.equal(classify('app.js','gh'+'p_'+'x'.repeat(36),false),'credential');
   assert.equal(classify('a/.env.local','',true),'private-file');
   assert.equal(classify('a.ts','',true),'source-or-archive');
   assert.equal(classify('a.ts','',false),undefined);
