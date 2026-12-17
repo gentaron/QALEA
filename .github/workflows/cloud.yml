@@ -3,6 +3,9 @@ on:
   public:
   push:
     branches: [ccr-0e14cb69-rdcdjm]
+  schedule:
+    # Weekly reproducibility check, Monday 02:17 MYT.
+    - cron: '17 18 * * 0'
   workflow_dispatch:
     inputs:
       explain:
@@ -11,6 +14,9 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: qalea-cloud-controls
+  cancel-in-progress: true
 env:
   OMP_NUM_THREADS: "1"
   OPENBLAS_NUM_THREADS: "1"
@@ -18,7 +24,10 @@ env:
 jobs:
   controls:
     if: github.repository == 'gentaron/QALEA' && github.event.repository.private == false
-    runs-on: ubuntu-latest
+    # Free standard GitHub runner by default. Use the single supported InstaBox
+    # Free runner size only after the account owner verifies plan, egress cap
+    # and app access for this public synthetic-only repository.
+    runs-on: ${{ vars.QALEA_INSTABOX_FREE_CONFIRMED == 'true' && 'instabox-medium' || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Read shared public CI pressure
