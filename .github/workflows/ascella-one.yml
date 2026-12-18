@@ -1,0 +1,46 @@
+name: Ascella single measurement
+on:
+  push:
+    branches: [ccr-0e14cb69-rdcdjm]
+    paths: ['.github/workflows/ascella-one.yml']
+permissions: {}
+jobs:
+  measure:
+    if: github.run_attempt == '1' && github.event.before == 'b422da5dc6170099d052666db28a3cd9d5aa9fa8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q 'perceval-quandela~=1.3.0'
+      - name: Measure once
+        env:
+          QUANDELA_TOKEN: ${{ secrets.QUANDELA_TOKEN }}
+        run: |
+          python -Iu - <<'PY'
+          import math, os, time, perceval as p
+          from perceval.algorithm import Sampler
+          r = p.RemoteProcessor('qpu:ascella', token=os.environ['QUANDELA_TOKEN'], m=3)
+          assert 'samples' in r.available_commands
+          angle = 2*math.acos(1/math.sqrt(3))
+          r.add(0,p.BS.H(theta=angle))
+          r.add(1,p.BS.H())
+          r.add(0,p.PS(math.pi))
+          r.add(1,p.BS.H())
+          r.add(0,p.BS.H(theta=angle))
+          r.with_input(p.BasicState([1,0,0]))
+          r.min_detected_photons_filter(1)
+          sampler = Sampler(r,max_shots_per_call=10000)
+          sampler.default_job_name = 'qutrit-phase-20261218'
+          job = sampler.sample_count
+          print('Submitting once')
+          job.execute_async(512)
+          print('Job ID',job.id)
+          for _ in range(65):
+              if job.is_complete:
+                  print('Status',job.status)
+                  print('Counts',job.get_results()['results'])
+                  break
+              time.sleep(5)
+          PY
