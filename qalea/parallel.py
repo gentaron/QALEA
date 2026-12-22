@@ -48,19 +48,21 @@ def screen(raw, names):
     width = len(names)
     if not 2 <= width <= 20 or len(raw) != SHOTS * width or set(raw) - set("01"):
         raise ValueError("invalid joint memory")
+    if len(set(names)) != width:
+        raise ValueError("duplicate measurement column")
     columns = [raw[i::width] for i in range(width)]
     checks = [check(col) for col in columns]
+    packed = [int(col, 2) for col in columns]
     pairs = []
     for i, j in combinations(range(width), 2):
         # Pearson correlation of binary columns (phi coefficient).
-        a, b = columns[i], columns[j]
         n1, n2 = checks[i]["ones"], checks[j]["ones"]
-        both = (int(a, 2) & int(b, 2)).bit_count()
+        both = (packed[i] & packed[j]).bit_count()
         denominator = math.sqrt(n1 * n2 * (SHOTS - n1) * (SHOTS - n2))
         rho = (SHOTS * both - n1 * n2) / denominator if denominator else 1.0
         pairs.append((abs(rho), i, j))
     peak, i, j = max(pairs)
-    return dict(
+    report = dict(
         width=width,
         columns=dict(zip(names, checks, strict=True)),
         max_pair_abs_phi=peak,
@@ -75,25 +77,49 @@ def screen(raw, names):
         longest_run=max(c["longest_run"] for c in checks),
         max_window_deviation=max(c["max_window_deviation"] for c in checks),
     )
+    report["recommended_columns"] = placement(report)
+    return report
 
 
 def placement(report):
-    """Select a conflict-free subset by minimum remaining degree then worst deviation."""
+    """Maximum compatible subset of passing columns, for up to 20 qubits.
+
+    Prefer smaller deviations then name on ties. This is a research
+    recommendation only and never changes the original batch verdict.
+    """
     cols = report["columns"]
-    pool = {q for q, h in cols.items() if h["passed"]}
-    edges = [set(p) for p in report["conflicts"]]
-    chosen = []
-    while pool:
+    if len(cols) > 20:
+        raise ValueError("expected at most 20 columns")
 
-        def order(q):
-            h = cols[q]
-            degree = sum(q in edge and edge <= pool for edge in edges)
-            return (degree, max(h["bias"], h["max_lag_deviation"]), q)
+    def quality(q):
+        h = cols[q]
+        return max(h["bias"], h["max_lag_deviation"]), q
 
-        q = min(pool, key=order)
-        chosen.append(q)
-        pool.remove(q)
-        for edge in edges:
-            if q in edge:
-                pool.difference_update(edge)
-    return chosen
+    names = sorted((q for q in cols if cols[q]["passed"]), key=quality)
+    bits = {q: 1 << i for i, q in enumerate(names)}
+    blocked = [0] * len(names)
+    for a, b in report["conflicts"]:
+        if a not in cols or b not in cols or a == b:
+            raise ValueError("invalid conflict")
+        if a in bits and b in bits:
+            blocked[bits[a].bit_length() - 1] |= bits[b]
+            blocked[bits[b].bit_length() - 1] |= bits[a]
+
+    best = 0
+
+    def search(pool, chosen):
+        nonlocal best
+        if chosen.bit_count() + pool.bit_count() <= best.bit_count():
+            return
+        if not pool:
+            best = chosen
+            return
+        # Include the highest-priority available column first. Equal-size
+        # later solutions cannot improve the lexicographic tie break.
+        bit = pool & -pool
+        rest = pool ^ bit
+        search(rest & ~blocked[bit.bit_length() - 1], chosen | bit)
+        search(rest, chosen)
+
+    search((1 << len(names)) - 1, 0)
+    return [q for q in names if bits[q] & best]
