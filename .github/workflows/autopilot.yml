@@ -29,9 +29,9 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    uses: gentaron/agent-runner/.github/workflows/autopilot.yml@9e7f304466ba3da5c9b4eea10cc9d34c14253eae
+    uses: gentaron/agent-runner/.github/workflows/autopilot.yml@5dbb2c62b733df7924ca237bea176537c18e9a97
     with:
-      engine_ref: 9e7f304466ba3da5c9b4eea10cc9d34c14253eae
+      engine_ref: 5dbb2c62b733df7924ca237bea176537c18e9a97
       external: true
       automerge: ${{ vars.AUTOPILOT_AUTOMERGE == 'true' }}
       dry_run: ${{ inputs.dry_run || false }}
