@@ -1,0 +1,10 @@
+{
+  "image": "python:3.12",
+  "setup": "pip install -q -e '.[test,models]'",
+  "test": "python -m pytest -q -p no:cacheprovider",
+  "new_test": "tests/test_auto_{slug}.py",
+  "paths": ["qalea/*.py"],
+  "deny": ["qalea/device.py", "qalea/remote.py", "qalea/security.py"],
+  "explore": ["qalea/*.py"],
+  "goals": []
+}
