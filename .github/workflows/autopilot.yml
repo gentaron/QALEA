@@ -1,0 +1,40 @@
+name: autopilot
+
+# 自走アップデート。毎日 06:11（マレーシア時間）と、Issue に autopilot ラベルを付けたときに動く。
+# 仕組みと設定: https://github.com/gentaron/agent-runner/blob/main/autopilot/README.md
+on:
+  schedule:
+    - cron: '11 22 * * *'
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: PR も記録も作らず、結果をログに出すだけ
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autopilot
+  cancel-in-progress: false
+
+jobs:
+  autopilot:
+    if: github.event_name != 'issues' || (github.event.label.name == 'autopilot' && github.event.issue.user.login == github.repository_owner)
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: gentaron/agent-runner/.github/workflows/autopilot.yml@9e7f304466ba3da5c9b4eea10cc9d34c14253eae
+    with:
+      engine_ref: 9e7f304466ba3da5c9b4eea10cc9d34c14253eae
+      external: true
+      automerge: ${{ vars.AUTOPILOT_AUTOMERGE == 'true' }}
+      dry_run: ${{ inputs.dry_run || false }}
+    secrets:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
