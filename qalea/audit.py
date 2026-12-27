@@ -17,7 +17,7 @@ def audit_one(r):
         state=r["state"],
         bias=h["bias"],
         lag=h["max_lag_deviation"],
-        flagged=not h["passed"] or (h["ai_score"] is not None and h["ai_score"] < 0),
+        flagged=not h["passed"] or (h.get("ai_score") is not None and h.get("ai_score") < 0),
     )
 
 
