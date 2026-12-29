@@ -1,0 +1,19 @@
+{
+  "schema": "gentaron.commerce/1",
+  "policy": "確認が揃うまで売らない。cleared にできるのは所有者だけ。AI やスクリプトは書き換えない。",
+  "products": [
+    {
+      "id": "qrng-research-sample",
+      "title": "研究用の量子乱数サンプル",
+      "status": "blocked",
+      "forbidden_uses": ["暗号鍵", "認証", "賭博", "金融取引", "安全に関わる用途"],
+      "checks": {
+        "provider_resale": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "IQM / Quandela の無料枠・有料枠それぞれについて、測定結果を加工した乱数の販売と API 提供の可否を書面で確認する。公開ページからは条件を確認できなかった (2026-12-29)"},
+        "real_device_data": {"status": "blocked", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "実機の測定データがまだ無い。合成データを量子乱数として売らない"},
+        "entropy_assessment": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "最小エントロピーはいまは仮定値 (assumed_min_entropy)。検定の合格は安全性の証明ではない"},
+        "export_control": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "量子関連の輸出管理。機器・コード・技術・用途ごとに確認する"},
+        "operator_clearance": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "運営者の資格・登録・税・規約。genesisvault の api/_lib/commerce.ts と同じ項目"}
+      }
+    }
+  ]
+}
