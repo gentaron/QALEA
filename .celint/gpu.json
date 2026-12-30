@@ -1,0 +1,7 @@
+{
+  "schema": "gpu-jobs/1",
+  "jobs": [
+    {"id": "sticky", "run": ["python", "-m", "qalea.experiment", "sticky", "--full", "--device", "cuda"], "hours": 0.5, "everyDays": 30},
+    {"id": "iid", "run": ["python", "-m", "qalea.experiment", "iid", "--full", "--device", "cuda"], "hours": 0.5, "everyDays": 30}
+  ]
+}
