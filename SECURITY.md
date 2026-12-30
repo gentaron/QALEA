@@ -30,6 +30,7 @@ QALEA は研究用です。配信値を暗号鍵、認証、賭博、資産管�
 - Origin ヘッダー付きの要求（ブラウザ）は拒否し、OpenAI・Anthropic のサーバー間呼び出しだけを想定する。本文は64KBまで。セッションを持たない stateless 方式。
 - 既定で読み取り専用。払い出しツールは `QALEA_MCP_ALLOW_CONSUME=1` の時だけ公開する。外部へ出た値は各社のログに残り得るため、研究用途に限る。
 - リバースプロキシ経由では接続元がすべて loopback に見えるため、回数制限は全体で共有される。プロキシ側にも回数制限を置く。
+- 公開は Cloudflare Tunnel を推奨する（受信ポートを開けない、`/mcp` だけを公開、エッジで WAF と IP ごとの回数制限）。手順は [docs/cloudflare-tunnel.md](docs/cloudflare-tunnel.md)。
 
 ## CI とサプライチェーン
 
