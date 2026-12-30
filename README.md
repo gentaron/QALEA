@@ -33,6 +33,8 @@ RayとCovalentはランナーのCPUを共有するため、CIでは順番に動�
 
 クラウド上のテスト環境にCPU版 torch 2.8.0 と `.[models]` を追加して `qalea-lab sticky --full` または `qalea-lab iid --full` を実行する。手動ワークフローの explain を有効にすると Qwen3-0.6B が集計値のみを解説する。誤った説明があり得るため判定には使わない。
 
+GPU では [.celint/gpu.json](.celint/gpu.json) の2件が、共有の無料 GPU で30日ごとに動く。使うのは合成データだけ。
+
 実測列は非公開環境で `qalea-lab measured --qubit QB1,QB2 --column QB1 --calibration UUID --full --reserve-for-research` のように指定する。対象の未解放バッチは以後配信できない。配置、校正IDを混ぜず、最大16バッチを比較する。
 
 ## クラウドランナーでの基本テスト
