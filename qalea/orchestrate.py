@@ -29,7 +29,7 @@ def control(source, python, root):
 
 
 def compare(a, b):
-    if a["source"] != "synthetic_iid" or b["source"] != "synthetic_sticky":
+    if a["source"] != "iid" or b["source"] != "sticky":
         raise ValueError("invalid controls")
     return {
         "iid": a,
